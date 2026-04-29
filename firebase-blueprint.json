@@ -1,0 +1,90 @@
+{
+  "entities": {
+    "restaurant": {
+      "title": "Restaurant",
+      "description": "Details about the restaurant and its owner.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "The name of the restaurant." },
+        "ownerId": { "type": "string", "description": "UID of the owner." },
+        "ownerEmail": { "type": "string", "description": "Email of the owner." },
+        "slug": { "type": "string", "description": "Unique URL-friendly name for QR codes." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "ownerId", "slug"]
+    },
+    "category": {
+      "title": "Category",
+      "description": "Menu categories like Starters, Main, Desserts.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "restaurantId": { "type": "string" },
+        "order": { "type": "number" }
+      },
+      "required": ["name", "restaurantId"]
+    },
+    "dish": {
+      "title": "Dish",
+      "description": "Information about a specific dish on the menu.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "price": { "type": "number" },
+        "discountedPrice": { "type": "number" },
+        "isOnSale": { "type": "boolean" },
+        "isDishOfTheDay": { "type": "boolean" },
+        "categoryId": { "type": "string" },
+        "restaurantId": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "available": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "price", "categoryId", "restaurantId"]
+    },
+    "order": {
+      "title": "Order",
+      "description": "Customer order details.",
+      "type": "object",
+      "properties": {
+        "restaurantId": { "type": "string" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "dishId": { "type": "string" },
+              "name": { "type": "string" },
+              "price": { "type": "number" },
+              "quantity": { "type": "number" }
+            }
+          }
+        },
+        "total": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "completed", "cancelled"] },
+        "tableNumber": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["restaurantId", "items", "total", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "restaurants": {
+      "schema": "restaurant",
+      "description": "Collection of restaurants."
+    },
+    "categories": {
+      "schema": "category",
+      "description": "Collection of categories linked to restaurants."
+    },
+    "dishes": {
+      "schema": "dish",
+      "description": "Collection of dishes linked to restaurants and categories."
+    },
+    "orders": {
+      "schema": "order",
+      "description": "Collection of orders for restaurants."
+    }
+  }
+}

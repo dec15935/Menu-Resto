@@ -1,0 +1,73 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global helpers
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(data) { return isSignedIn() && data.ownerId == request.auth.uid; }
+    function isAdmin() { return isSignedIn() && request.auth.token.email == 'frantchip@gmail.com' && request.auth.token.email_verified == true; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    // Restaurant rules
+    match /restaurants/{restaurantId} {
+      allow read: if true;
+      allow create: if isSignedIn() 
+                   && incoming().ownerId == request.auth.uid
+                   && incoming().keys().hasAll(['name', 'ownerId', 'slug', 'createdAt'])
+                   && incoming().name is string && incoming().name.size() <= 100
+                   && incoming().slug is string && incoming().slug.size() <= 50;
+      allow update: if (isOwner(existing()) || isAdmin())
+                    && incoming().ownerId == existing().ownerId
+                    && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin();
+    }
+
+    // Category rules
+    match /categories/{categoryId} {
+      function isRestaurantOwner(rId) {
+        return get(/databases/$(database)/documents/restaurants/$(rId)).data.ownerId == request.auth.uid;
+      }
+
+      allow read: if true;
+      allow create: if isSignedIn() 
+                   && isRestaurantOwner(incoming().restaurantId)
+                   && incoming().name is string && incoming().name.size() <= 50;
+      allow update: if isSignedIn() && isRestaurantOwner(existing().restaurantId);
+      allow delete: if isSignedIn() && isRestaurantOwner(existing().restaurantId);
+    }
+
+    // Dish rules
+    match /dishes/{dishId} {
+      function isRestaurantOwner(rId) {
+        return get(/databases/$(database)/documents/restaurants/$(rId)).data.ownerId == request.auth.uid;
+      }
+
+      allow read: if true;
+      allow create: if isSignedIn() 
+                   && isRestaurantOwner(incoming().restaurantId)
+                   && incoming().price is number && incoming().price >= 0;
+      allow update: if isSignedIn() && isRestaurantOwner(existing().restaurantId)
+                    && (incoming().restaurantId == existing().restaurantId);
+      allow delete: if isSignedIn() && isRestaurantOwner(existing().restaurantId);
+    }
+
+    // Order rules
+    match /orders/{orderId} {
+      function isRestaurantOwner(rId) {
+        return get(/databases/$(database)/documents/restaurants/$(rId)).data.ownerId == request.auth.uid;
+      }
+
+      allow create: if true; // Customers can create orders
+      allow read: if isSignedIn() && isRestaurantOwner(existing().restaurantId);
+      allow update: if isSignedIn() && isRestaurantOwner(existing().restaurantId)
+                    && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow list: if isSignedIn() && isRestaurantOwner(resource.data.restaurantId);
+    }
+  }
+}
